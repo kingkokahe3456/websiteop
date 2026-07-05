@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pymysql
+dbutils
+httpx
+pyjwt[crypto]
+bcrypt
+google-auth
+python-multipart
