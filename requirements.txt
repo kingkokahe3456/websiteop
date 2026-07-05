@@ -11,4 +11,4 @@ aiofiles
 aiogram
 requests
 torch
-transformer
+
