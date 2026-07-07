@@ -27,10 +27,10 @@ from google.auth.transport import requests as google_requests
 # =====================================================================
 
 # ---- Database (Railway MySQL → service's "Connect" tab has these) ----
-DB_HOST = "MYSQLHOST_FROM_RAILWAY"
-DB_USER = "MYSQLUSER_FROM_RAILWAY"
-DB_PASSWORD = "MYSQLPASSWORD_FROM_RAILWAY"
-DB_NAME = "MYSQLDATABASE_FROM_RAILWAY"
+DB_HOST = "mysql.railway.internal"
+DB_USER = "root"
+DB_PASSWORD = "HCEfwAfsFshwvzCxswPspESwkCkNmXgw"
+DB_NAME = "railway"
 
 # ---- Google Sign-In (console.cloud.google.com → Credentials → OAuth Client ID) ----
 GOOGLE_CLIENT_ID = "29072914749-l3iua7jc138lg4buee4nlqq7jr567gre.apps.googleusercontent.com"
