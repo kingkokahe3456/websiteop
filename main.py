@@ -56,7 +56,7 @@ PAYU_BASE_URL = "https://test.payu.in/_payment"
 
 # ---- Your two live URLs ----
 APP_BASE_URL = "https://websiteop-production.up.railway.app"      # this backend's own public URL
-FRONTEND_ORIGIN = "https://YOUR_FRONTEND.pages.dev"        # your Cloudflare Pages URL
+FRONTEND_ORIGIN = "https://morfet.com"        # your Cloudflare Pages URL
 
 # =====================================================================
 # ================  END OF FILL-IN SECTION — don't need to  ==========
