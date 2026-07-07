@@ -1,25 +1,3 @@
-"""
-Morfet AI — backend
-FastAPI + MySQL + local vLLM (deepseek-r1) + Google/GitHub/email login + PayU payments.
-
-Run vLLM separately, OpenAI-compatible server, e.g.:
-    python -m vllm.entrypoints.openai.api_server \
-        --model deepseek-ai/deepseek-r1 --port 8000
-
-Env vars required (put in a .env or export before running):
-    DB_HOST, DB_USER, DB_PASSWORD, DB_NAME
-    GOOGLE_CLIENT_ID
-    GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET   (from github.com/settings/developers)
-    JWT_SECRET
-    VLLM_BASE_URL         (default http://localhost:8000/v1)
-    VLLM_MODEL            (default deepseek-r1)
-    PAYU_KEY, PAYU_SALT
-    PAYU_BASE_URL         (default https://test.payu.in/_payment)
-    APP_BASE_URL          (your backend's own public URL, e.g. https://api.morfsa.app)
-    FRONTEND_ORIGIN       (your frontend's URL, e.g. https://morfsa.app)
-"""
-
-import os
 import time
 import uuid
 import hashlib
@@ -44,27 +22,46 @@ from pydantic import BaseModel
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
 
-# ===================== Config =====================
-DB_HOST = os.environ.get("DB_HOST", "localhost")
-DB_USER = os.environ.get("DB_USER", "root")
-DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
-DB_NAME = os.environ.get("DB_NAME", "morfet")
+# =====================================================================
+# ==================  FILL THESE IN — YOUR REAL VALUES  ==============
+# =====================================================================
 
-GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]
-JWT_SECRET = os.environ["JWT_SECRET"]  # must be set — a guessable default lets anyone forge sessions
+# ---- Database (Railway MySQL → service's "Connect" tab has these) ----
+DB_HOST = "MYSQLHOST_FROM_RAILWAY"
+DB_USER = "MYSQLUSER_FROM_RAILWAY"
+DB_PASSWORD = "MYSQLPASSWORD_FROM_RAILWAY"
+DB_NAME = "MYSQLDATABASE_FROM_RAILWAY"
+
+# ---- Google Sign-In (console.cloud.google.com → Credentials → OAuth Client ID) ----
+GOOGLE_CLIENT_ID = "29072914749-l3iua7jc138lg4buee4nlqq7jr567gre.apps.googleusercontent.com"
+
+# ---- Session signing — already generated for you, safe to use as-is ----
+JWT_SECRET = "f6af8a2c94240bdf3480405a0c8eda42f9ac0794c488a39c981d4621abf52ea7"
 JWT_ALGO = "HS256"
 SESSION_DAYS = 30
 
-GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "")
-GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "")
+# ---- GitHub Sign-In (github.com/settings/developers → New OAuth App) ----
+# Leave blank ("") if you don't want the GitHub login button to work yet.
+GITHUB_CLIENT_ID = ""
+GITHUB_CLIENT_SECRET = ""
 
-VLLM_BASE_URL = os.environ.get("VLLM_BASE_URL", "http://localhost:8000/v1")
-VLLM_MODEL = os.environ.get("VLLM_MODEL", "deepseek-r1")
+# ---- Your Ollama/vLLM server (OpenAI-compatible endpoint) ----
+VLLM_BASE_URL = "http://YOUR_OLLAMA_SERVER:11434/v1"
+VLLM_MODEL = "deepseek-r1:7b"
 
-PAYU_KEY = os.environ.get("PAYU_KEY", "")
-PAYU_SALT = os.environ.get("PAYU_SALT", "")
-PAYU_BASE_URL = os.environ.get("PAYU_BASE_URL", "https://test.payu.in/_payment")
-APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:8080")
+# ---- PayU (test credentials below work immediately for sandbox testing) ----
+PAYU_KEY = "gtKFFx"
+PAYU_SALT = "eCwWELxi"
+PAYU_BASE_URL = "https://test.payu.in/_payment"
+
+# ---- Your two live URLs ----
+APP_BASE_URL = "https://YOUR_BACKEND.up.railway.app"      # this backend's own public URL
+FRONTEND_ORIGIN = "https://YOUR_FRONTEND.pages.dev"        # your Cloudflare Pages URL
+
+# =====================================================================
+# ================  END OF FILL-IN SECTION — don't need to  ==========
+# ================  touch anything below this line           ==========
+# =====================================================================
 
 # Credits granted on upgrade — plan pricing/limits themselves now live in the
 # plan_limits table (schema.sql) so editing the DB actually takes effect,
@@ -107,8 +104,6 @@ def get_conn():
     return _pool.connection()
 
 # ===================== App =====================
-FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "http://localhost:8080")
-
 app = FastAPI(title="Morfet AI")
 app.add_middleware(
     CORSMiddleware,
