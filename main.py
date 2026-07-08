@@ -28,6 +28,7 @@ from google.auth.transport import requests as google_requests
 
 # ---- Database (Railway MySQL → service's "Connect" tab has these) ----
 DB_HOST = "mysql.railway.internal"
+DB_PORT = 3306
 DB_USER = "root"
 DB_PASSWORD = "HCEfwAfsFshwvzCxswPspESwkCkNmXgw"
 DB_NAME = "railway"
@@ -95,7 +96,7 @@ _pool = PooledDB(
     maxconnections=20,
     mincached=2,
     blocking=True,
-    host=DB_HOST, user=DB_USER, password=DB_PASSWORD, database=DB_NAME,
+    host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, database=DB_NAME,
     cursorclass=pymysql.cursors.DictCursor, autocommit=True,
 )
 
