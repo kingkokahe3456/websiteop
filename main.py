@@ -57,16 +57,7 @@ PAYU_BASE_URL = "https://test.payu.in/_payment"
 
 # ---- Your two live URLs ----
 APP_BASE_URL = "https://websiteop-production.up.railway.app"      # this backend's own public URL
-FRONTEND_ORIGIN = "https://morfet.com"        # your Cloudflare Pages URL
-
-# =====================================================================
-# ================  END OF FILL-IN SECTION — don't need to  ==========
-# ================  touch anything below this line           ==========
-# =====================================================================
-
-# Credits granted on upgrade — plan pricing/limits themselves now live in the
-# plan_limits table (schema.sql) so editing the DB actually takes effect,
-# instead of being duplicated in a hardcoded dict here.
+FRONTEND_ORIGIN = "https://api.morfet.com"        # your Cloudflare Pages URL
 CREDITS_ON_UPGRADE = {"pro": 500, "max": 2000, "enterprise": 5000}
 
 
