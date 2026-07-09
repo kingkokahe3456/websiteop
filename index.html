@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050507'/%3E%3Ctext x='32' y='44' font-family='Arial,sans-serif' font-size='34' font-weight='700' fill='%235ef1ff' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<title>Morfet AI</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+<!-- ===================== INTRO / LOADING SCREEN ===================== -->
+<div id="intro">
+  <div id="intro-mark">M</div>
+  <h1 id="intro-title">welcome to morfet</h1>
+  <div id="intro-bar"><div id="intro-bar-fill"></div></div>
+</div>
+
+<!-- ===================== LOGIN SCREEN ===================== -->
+<div id="login-screen" class="hidden">
+  <div class="login-box">
+    <div id="login-mark">M</div>
+    <h1>morfet</h1>
+    <p class="muted">Sign in to continue</p>
+    <button id="google-signin-btn" class="btn-outline">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#fff" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62Z"/><path fill="#fff" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.8.54-1.84.86-3.06.86-2.35 0-4.34-1.59-5.05-3.72H.98v2.33A9 9 0 0 0 9 18Z"/><path fill="#fff" d="M3.95 10.7A5.4 5.4 0 0 1 3.66 9c0-.59.1-1.16.29-1.7V4.97H.98A9 9 0 0 0 0 9c0 1.45.35 2.83.98 4.03l2.97-2.33Z"/><path fill="#fff" d="M9 3.58c1.32 0 2.5.46 3.44 1.35l2.58-2.58C13.46.89 11.42 0 9 0A9 9 0 0 0 .98 4.97l2.97 2.33C4.66 5.17 6.65 3.58 9 3.58Z"/></svg>
+      Continue with Google
+    </button>
+    <!-- Google's own button renders here, invisible — it's far more reliable
+         than triggering One Tap via prompt(), which silently no-ops under
+         many common browser conditions. Our styled button just forwards
+         its click here. -->
+    <div id="google-real-btn" style="position:absolute; opacity:0; pointer-events:none; height:0; overflow:hidden;"></div>
+
+    <button id="github-signin-btn" class="btn-outline">
+      <svg width="18" height="18" viewBox="0 0 16 16"><path fill="#fff" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      Continue with GitHub
+    </button>
+
+    <div class="login-divider"><span>or</span></div>
+
+    <form id="email-auth-form">
+      <input type="text" id="auth-name" placeholder="Name" class="text-input hidden" autocomplete="name">
+      <input type="email" id="auth-email" placeholder="Email" class="text-input" required autocomplete="email">
+      <input type="password" id="auth-password" placeholder="Password" class="text-input" required autocomplete="current-password" minlength="8">
+      <button type="submit" id="email-auth-submit" class="btn-outline primary">Sign in</button>
+    </form>
+    <p class="muted small-link">
+      <span id="auth-toggle-prompt">Don't have an account?</span>
+      <a href="#" id="auth-toggle-link">Sign up</a>
+    </p>
+    <p class="copyright">© 2026 MORFET.inc</p>
+  </div>
+</div>
+
+<!-- ===================== APP SHELL ===================== -->
+<div id="app" class="hidden">
+
+  <button id="sidebar-reopen" class="hidden" aria-label="Open sidebar">☰</button>
+
+  <!-- ---- Sidebar ---- -->
+  <aside id="sidebar">
+    <div class="sidebar-top">
+      <button id="sidebar-toggle" class="icon-btn" aria-label="Toggle sidebar">☰</button>
+      <span class="brand">morfet</span>
+    </div>
+
+    <button id="new-chat-btn" class="new-chat-btn">+ New chat</button>
+
+    <div class="sidebar-section-label">History</div>
+    <div id="chat-history" class="chat-history">
+      <!-- chat history items injected by index.js -->
+    </div>
+
+    <div class="sidebar-bottom">
+      <div id="plan-info">
+        <div id="plan-name">Free</div>
+        <div id="plan-credits">Credits: --</div>
+      </div>
+      <div id="usage-bar-track"><div id="usage-bar-fill"></div></div>
+      <div id="usage-label">-- used today</div>
+      <button id="upgrade-btn" class="btn-outline small">Upgrade plan</button>
+      <div class="sidebar-links">
+        <a href="#" data-legal="about">About · Privacy · Terms</a>
+      </div>
+      <div id="user-chip">
+        <img id="user-avatar" src="" alt="">
+        <span id="user-name"></span>
+        <button id="logout-btn" class="icon-btn" title="Log out">⏻</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ---- Main chat area ---- -->
+  <main id="main">
+    <header id="chat-header">
+      <button id="mobile-sidebar-toggle" class="icon-btn" aria-label="Menu">☰</button>
+      <span id="chat-title">New chat</span>
+    </header>
+
+    <div id="messages"></div>
+
+    <form id="composer">
+      <textarea id="prompt-input" placeholder="Message morfet..." rows="1"></textarea>
+      <button id="send-btn" type="submit" class="icon-btn" aria-label="Send">↑</button>
+    </form>
+  </main>
+</div>
+
+<!-- ===================== ABOUT US (About + Privacy + Terms) ===================== -->
+<div id="legal-overlay" class="hidden">
+  <div class="legal-box">
+    <button id="legal-close" class="icon-btn">✕</button>
+    <div class="legal-tabs">
+      <button class="legal-tab active" data-tab="about">About</button>
+      <button class="legal-tab" data-tab="privacy">Privacy</button>
+      <button class="legal-tab" data-tab="terms">Terms</button>
+    </div>
+
+    <div id="legal-about" class="legal-panel">
+      <h2>About us</h2>
+      <p>Morfet is a full-stack AI chat application. It runs your prompts against a self-hosted
+      deepseek-r1 model, keeps a history of every conversation, and gets out of the way otherwise.</p>
+      <p>Built to be simple, fast, and yours — no third-party inference providers in the loop.</p>
+    </div>
+
+    <div id="legal-privacy" class="legal-panel hidden">
+      <h2>Privacy policy</h2>
+      <p>We store your account (name, email, avatar from Google), your chat history, your daily
+      usage minutes, and payment records tied to your account. Chat content is used only to serve
+      your requests to the local model and is not shared with third parties.</p>
+      <p>Card details are never seen or stored by Morfet. Card entry is handled entirely by PayU's
+      secure embedded checkout — the card number, expiry, and CVV go straight from your browser to
+      PayU, not through our servers.</p>
+      <p>You can request deletion of your account and all associated data at any time.</p>
+    </div>
+
+    <div id="legal-terms" class="legal-panel hidden">
+      <h2>Terms &amp; conditions</h2>
+      <p>By using Morfet you agree to use the service lawfully and not to attempt to disrupt,
+      reverse engineer, or abuse the platform or other users.</p>
+      <p>Paid plans are billed via PayU. Daily usage limits apply per plan and reset at midnight.
+      Credits and usage time are non-transferable. We may suspend accounts that violate these terms.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== BILLING / PLANS ===================== -->
+<div id="billing-overlay" class="hidden">
+  <div class="legal-box">
+    <button id="billing-close" class="icon-btn">✕</button>
+    <h2>Choose a plan</h2>
+    <div id="plan-cards"><!-- injected by index.js from /api/plans --></div>
+    <button id="pay-usage-btn" class="btn-outline small hidden">Pay accrued usage now</button>
+    <button id="cancel-autopay-btn" class="btn-outline small hidden"></button>
+    <div id="payu-checkout-container" class="hidden"></div>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://jssdk.payu.in/bolt/bolt.min.js"></script>
+<script src="index.js"></script>
+</body>
+</html>
