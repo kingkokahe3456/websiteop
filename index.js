@@ -1,5 +1,5 @@
 // ===================== Config =====================
-const API_BASE = "https://websiteop-production.up.railway.app"; // your deployed backend URL
+const API_BASE = "https://websiteop-production.up.railway.app"; 
 const GOOGLE_CLIENT_ID = "29072914749-l3iua7jc138lg4buee4nlqq7jr567gre.apps.googleusercontent.com";
 
 // ===================== State =====================
