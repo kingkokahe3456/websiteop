@@ -924,3 +924,4 @@ async def payu_callback(request: Request):
         status_code=302,
         headers={"Location": f"{FRONTEND_ORIGIN}/?payment={new_status}"},
     )
+    
