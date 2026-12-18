@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contact — {app}</title><link rel="stylesheet" href="style.css">
+<script>var m={"#refund":"refund.html","#aup":"acceptable-use.html","#copyright":"copyright.html","#privacy":"privacy.html","#terms":"terms.html"};if(m[location.hash])location.replace(m[location.hash]);</script></head><body>
+<nav><div class="wrap"><a class="logo" href="/" style="color:inherit;text-decoration:none">✦ <span class="app-name grad"></span></a></div></nav>
+<div class="wrap" style="max-width:640px;padding:30px 16px;line-height:1.7"><h1>Contact us</h1>
+<p class="muted"><span data-cfg="company"></span> · <span data-cfg="address"></span> · <a data-mail href="#"></a></p>
+<p>Billing, account or legal questions? Send a message and we'll reply by email. Please read our <a href="refund.html">Refund Policy</a> first for billing questions.</p>
+<form id="cf" class="glass"><label>Email</label><input type="email" name="email" required><label>Subject</label><input name="subject" required><label>Message</label><textarea name="message" rows="5" required></textarea><button class="btn p" style="margin-top:10px">Send</button> <span id="cm"></span></form></div>
+<footer><div class="wrap"><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a><a href="refund.html">Refund Policy</a><a href="acceptable-use.html">Acceptable Use</a><a href="copyright.html">Copyright Policy</a><a href="legal.html">Contact</a></div></footer>
+<script>cf.onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(cf)))});const d=await r.json();cm.textContent=r.ok?"Thanks — we'll reply by email.":d.error;if(r.ok)cf.reset()}</script>
+<script src="config.js"></script><script src="legal.js"></script></body></html>

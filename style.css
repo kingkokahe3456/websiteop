@@ -1,0 +1,24 @@
+:root{--bg:#fafaff;--fg:#12101f;--muted:#6b6882;--card:rgba(255,255,255,.72);--line:rgba(80,60,140,.15);--brand:#7c3aed;--grad:linear-gradient(90deg,#7c3aed,#ec4899)}
+[data-theme=dark]{--bg:#0b0a14;--fg:#f2f0ff;--muted:#9a97b3;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Inter,system-ui,sans-serif;transition:background .3s,color .3s}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60rem 30rem at 15% -10%,rgba(139,92,246,.22),transparent 60%),radial-gradient(50rem 28rem at 95% 10%,rgba(236,72,153,.15),transparent 60%)}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;margin:0}.muted{color:var(--muted)}.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}.glass{background:var(--card);border:1px solid var(--line);backdrop-filter:blur(14px);border-radius:18px;padding:18px}
+nav{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}nav .wrap{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;gap:8px}nav .r{display:flex;gap:8px;flex-wrap:wrap}
+.logo{font:700 18px "Space Grotesk";cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:9px 14px;border-radius:12px;font:500 14px inherit;cursor:pointer;transition:.15s}.btn:hover{border-color:var(--brand)}.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5}
+.btn.p{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 20px rgba(124,58,237,.3)}.btn.w{width:100%}
+input,select,textarea{width:100%;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}input[type=color]{padding:2px;height:38px}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.hero{text-align:center;padding:70px 0 40px}.hero h1{font-size:clamp(32px,6vw,58px);line-height:1.1}.hero p{max-width:600px;margin:16px auto}
+section.s{padding:36px 0}.tag{display:inline-block;padding:3px 12px;margin:3px;border:1px solid var(--line);border-radius:99px;font-size:12px;background:var(--card)}
+.price{font-size:36px;font-weight:700}.plan.pro{outline:2px solid var(--brand)}.plan ul{padding-left:0;list-style:none;color:var(--muted);font-size:14px}
+.layout{display:grid;grid-template-columns:330px 1fr;gap:20px;padding:24px 0}@media(max-width:800px){.layout,.g2,.g3,.g4{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}.g3{grid-template-columns:1fr}}
+canvas{width:100%;height:auto;border-radius:12px;display:block}.tile{cursor:pointer;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--card)}.tile.sel{outline:2px solid var(--brand)}
+.sk{aspect-ratio:1;border-radius:12px;background:linear-gradient(90deg,var(--card) 25%,rgba(139,92,246,.25) 50%,var(--card) 75%);background-size:200% 100%;animation:sh 1.4s infinite}@keyframes sh{to{background-position:-200% 0}}
+.fade{animation:fd .35s ease both}@keyframes fd{from{opacity:0;transform:translateY(8px)}}
+.err{color:#ef4444;font-size:13px}.ok{color:#10b981;font-size:13px}
+.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:50;padding:16px}.modal.on{display:grid}.modal .glass{background:var(--bg);width:100%;max-width:380px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:8px;text-align:left;border-top:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;border:0}.scroll{overflow-x:auto}
+details{margin-bottom:10px}summary{cursor:pointer;font-weight:500}footer{border-top:1px solid var(--line);padding:30px 0;margin-top:30px;font-size:13px}footer a{margin-right:14px;color:var(--muted)}
+.hide{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}

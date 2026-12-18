@@ -1,131 +1,139 @@
--- Morfet AI — database schema
--- MySQL 8+
+-- Credits-based schema. Run once in Supabase SQL editor (fresh project).
+create extension if not exists "pgcrypto";
 
-CREATE DATABASE IF NOT EXISTS morfet
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+create table if not exists profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text, role text not null default 'user' check (role in ('user','admin')),
+  credits int not null default 0 check (credits >= 0),
+  generation_limit int,                       -- per-user daily override (null = global default)
+  banned boolean not null default false, created_at timestamptz not null default now()
+);
+create table if not exists settings (key text primary key, value jsonb not null);
+insert into settings(key,value) values
+('signup_credits','5'),('credits_per_concept','1'),('max_images_per_request','4'),('daily_generation_limit','60'),
+('image_provider','"kie"'),('kie_model','"seedream/4.5-text-to-image"'),('hf_model','"black-forest-labs/FLUX.1-schnell"'),
+('testimonials','[]'),('support_email','"support@example.com"')
+on conflict (key) do nothing;
 
-USE morfet;
+create table if not exists credit_ledger (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  delta int not null, reason text not null, order_id uuid, created_at timestamptz not null default now()
+);
+-- New users get the free signup credits.
+create or replace function handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
+declare c int := coalesce((select (value #>> '{}')::int from settings where key='signup_credits'), 5);
+begin
+  insert into profiles(id,email,credits) values (new.id,new.email,c) on conflict do nothing;
+  insert into credit_ledger(user_id,delta,reason) values (new.id,c,'signup_bonus');
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function handle_new_user();
 
--- ---------------------------------------------------------------
--- Users — supports Google, GitHub sign-in AND email/password.
--- Exactly one of (google_id, github_id, password_hash) will be
--- set depending on how the account was created; email is always required
--- and unique so the same person can't create duplicate accounts.
--- password_hash stores a bcrypt hash ONLY — the plain password is never
--- written to the database or logged anywhere.
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS users (
-    id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    email         VARCHAR(255) NOT NULL UNIQUE,
-    name          VARCHAR(255) NOT NULL,
-    avatar_url    VARCHAR(512) DEFAULT NULL,
-    password_hash VARCHAR(255) DEFAULT NULL,   -- bcrypt hash, NULL for OAuth-only accounts
-    google_id     VARCHAR(64)  DEFAULT NULL UNIQUE,
-    github_id     VARCHAR(64)  DEFAULT NULL UNIQUE,
-    plan          ENUM('free','pro','max','enterprise') NOT NULL DEFAULT 'free',
-    credits       INT NOT NULL DEFAULT 20,
-    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    last_login_at TIMESTAMP NULL DEFAULT NULL
-) ENGINE=InnoDB;
+create table if not exists plans (
+  id text primary key, name text not null, price_cents int not null, credits int not null,
+  features jsonb not null default '[]', active boolean not null default true, sort int not null default 0
+);
+insert into plans(id,name,price_cents,credits,features,sort) values
+('starter','Starter',2000,599,'["599 credits","1 credit = 1 logo concept","High-resolution PNG downloads","Credits never expire"]',1),
+('creator','Creator',5900,1000,'["1,000 credits","1 credit = 1 logo concept","High-resolution PNG downloads","Credits never expire"]',2),
+('studio','Studio',10000,1599,'["1,599 credits","1 credit = 1 logo concept","High-resolution PNG downloads","Credits never expire"]',3)
+on conflict (id) do nothing;
 
--- If you already have a live database from before this change, run instead of
--- dropping data:
---   ALTER TABLE users MODIFY google_id VARCHAR(64) DEFAULT NULL UNIQUE;
---   ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) DEFAULT NULL;
---   ALTER TABLE users ADD COLUMN github_id VARCHAR(64) DEFAULT NULL UNIQUE;
---   -- if you'd already added apple_id from a previous version and want it gone:
---   ALTER TABLE users DROP COLUMN apple_id;
+create table if not exists projects (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null, inputs jsonb not null default '{}', created_at timestamptz not null default now()
+);
+create table if not exists orders (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  plan_id text not null references plans(id), amount_cents int not null, currency text not null default 'usd',
+  credits_total int not null, credits_revoked int not null default 0,
+  status text not null default 'pending' check (status in ('pending','paid','failed','expired','refunded','partially_refunded')),
+  stripe_session_id text unique, stripe_payment_intent text, failure_reason text,
+  created_at timestamptz not null default now(), paid_at timestamptz
+);
+create index if not exists orders_pi on orders(stripe_payment_intent);
+create table if not exists logos (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid references projects(id) on delete cascade, storage_path text,
+  status text not null default 'ready' check (status in ('pending','ready')), task_id text,
+  prompt text, style text, seed bigint, customization jsonb not null default '{}',
+  showcase boolean not null default false, created_at timestamptz not null default now()
+);
+create index if not exists logos_user on logos(user_id, created_at desc);
+create table if not exists downloads (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
+  logo_id uuid not null references logos(id) on delete cascade, created_at timestamptz not null default now()
+);
+create table if not exists generation_failures (
+  id uuid primary key default gen_random_uuid(), user_id uuid, provider text, error text, payload jsonb, created_at timestamptz not null default now()
+);
+create table if not exists support_requests (
+  id uuid primary key default gen_random_uuid(), user_id uuid, email text not null, subject text not null, message text not null,
+  status text not null default 'open' check (status in ('open','in_progress','closed')), created_at timestamptz not null default now()
+);
+create table if not exists stripe_events (id text primary key, type text, created_at timestamptz not null default now());
 
--- ---------------------------------------------------------------
--- Plan limits (daily seconds allowed; enterprise is metered, not capped)
--- is_public = 0 keeps a plan out of the pricing UI without touching code.
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS plan_limits (
-    plan                VARCHAR(20) PRIMARY KEY,
-    monthly_price_usd   DECIMAL(8,2) NOT NULL DEFAULT 0,
-    daily_seconds_limit INT DEFAULT NULL,        -- NULL = no daily cap (enterprise)
-    hourly_price_usd    DECIMAL(8,2) DEFAULT NULL, -- metered plans only
-    is_public           TINYINT(1) NOT NULL DEFAULT 1
-) ENGINE=InnoDB;
+-- ===== Atomic credit functions (service role only) =====
+create or replace function spend_credits(p_user uuid, p_amount int, p_reason text) returns int language plpgsql security definer set search_path=public as $$
+declare v int;
+begin
+  update profiles set credits = credits - p_amount where id = p_user and credits >= p_amount returning credits into v;
+  if v is null then return null; end if;
+  insert into credit_ledger(user_id,delta,reason) values (p_user,-p_amount,p_reason); return v;
+end $$;
+create or replace function add_credits(p_user uuid, p_amount int, p_reason text) returns int language plpgsql security definer set search_path=public as $$
+declare v int;
+begin
+  update profiles set credits = credits + p_amount where id = p_user returning credits into v;
+  insert into credit_ledger(user_id,delta,reason) values (p_user,p_amount,p_reason); return v;
+end $$;
+-- Called ONLY by the verified Stripe webhook. Idempotent: credits are added once per order.
+create or replace function fulfill_order(p_order uuid, p_pi text, p_amount int) returns boolean language plpgsql security definer set search_path=public as $$
+declare o orders%rowtype;
+begin
+  select * into o from orders where id = p_order for update;
+  if not found or o.status not in ('pending','failed','expired') then return false; end if;
+  update orders set status='paid', paid_at=now(), stripe_payment_intent=p_pi, amount_cents=coalesce(p_amount,amount_cents) where id=p_order;
+  update profiles set credits = credits + o.credits_total where id = o.user_id;
+  insert into credit_ledger(user_id,delta,reason,order_id) values (o.user_id,o.credits_total,'purchase',p_order);
+  return true;
+end $$;
+-- Refund: claws back credits proportionally (never below 0).
+create or replace function refund_order(p_pi text, p_refunded int, p_amount int) returns void language plpgsql security definer set search_path=public as $$
+declare o orders%rowtype; target int; delta int;
+begin
+  if p_amount <= 0 then return; end if;
+  select * into o from orders where stripe_payment_intent = p_pi for update;
+  if not found then return; end if;
+  target := round(o.credits_total::numeric * least(p_refunded,p_amount) / p_amount);
+  delta := target - o.credits_revoked;
+  if delta > 0 then
+    update profiles set credits = greatest(0, credits - delta) where id = o.user_id;
+    insert into credit_ledger(user_id,delta,reason,order_id) values (o.user_id,-delta,'refund',o.id);
+  end if;
+  update orders set credits_revoked = greatest(credits_revoked,target),
+    status = case when p_refunded >= p_amount then 'refunded' else 'partially_refunded' end where id = o.id;
+end $$;
+revoke all on function spend_credits(uuid,int,text), add_credits(uuid,int,text), fulfill_order(uuid,text,int), refund_order(text,int,int) from public, anon, authenticated;
+grant execute on function spend_credits(uuid,int,text), add_credits(uuid,int,text), fulfill_order(uuid,text,int), refund_order(text,int,int) to service_role;
 
-INSERT INTO plan_limits (plan, monthly_price_usd, daily_seconds_limit, hourly_price_usd, is_public) VALUES
-    ('free',       0.00, 1800,  NULL, 1),
-    ('pro',       25.00, 10800, NULL, 1),
-    ('max',       50.00, 21600, NULL, 0),   -- hidden by default
-    ('enterprise', 0.00, NULL,  2.00, 1)
-ON DUPLICATE KEY UPDATE plan=plan;
+-- ===== RLS: users read own rows; every write goes through server functions (service role) =====
+alter table profiles enable row level security; alter table settings enable row level security; alter table credit_ledger enable row level security;
+alter table plans enable row level security; alter table projects enable row level security; alter table orders enable row level security;
+alter table logos enable row level security; alter table downloads enable row level security;
+alter table generation_failures enable row level security; alter table support_requests enable row level security; alter table stripe_events enable row level security;
+create policy "own profile" on profiles for select using (auth.uid() = id);
+create policy "public settings" on settings for select using (key in ('testimonials','support_email','signup_credits'));
+create policy "own ledger" on credit_ledger for select using (auth.uid() = user_id);
+create policy "plans public" on plans for select using (active);
+create policy "own projects" on projects for select using (auth.uid() = user_id);
+create policy "own orders" on orders for select using (auth.uid() = user_id);
+create policy "own logos" on logos for select using (auth.uid() = user_id);
+create policy "own downloads" on downloads for select using (auth.uid() = user_id);
 
--- ---------------------------------------------------------------
--- Daily usage (one row per user per day; ticks up via heartbeat)
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS daily_usage (
-    id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id      BIGINT UNSIGNED NOT NULL,
-    usage_date   DATE NOT NULL,
-    seconds_used INT NOT NULL DEFAULT 0,
-    UNIQUE KEY uniq_user_day (user_id, usage_date),
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+-- Private bucket: original images are only served through /api/image.
+insert into storage.buckets(id,name,public) values ('logos','logos',false) on conflict do nothing;
 
--- ---------------------------------------------------------------
--- Chats (one row per conversation, shown in sidebar history)
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS chats (
-    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id     BIGINT UNSIGNED NOT NULL,
-    title       VARCHAR(255) NOT NULL DEFAULT 'New chat',
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_chats_user (user_id, updated_at)
-) ENGINE=InnoDB;
-
--- ---------------------------------------------------------------
--- Messages (role = user | assistant)
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS messages (
-    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    chat_id     BIGINT UNSIGNED NOT NULL,
-    role        ENUM('user','assistant') NOT NULL,
-    content     MEDIUMTEXT NOT NULL,
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
-    INDEX idx_messages_chat (chat_id, created_at)
-) ENGINE=InnoDB;
-
--- ---------------------------------------------------------------
--- Subscriptions (autopay) — one active row per user for recurring billing.
--- payu_si_token stores whatever standing-instruction/mandate reference PayU
--- returns for a Standing Instruction (SI) transaction, used to trigger each
--- month's auto-charge without asking the user to re-enter card details.
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS subscriptions (
-    id                BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id           BIGINT UNSIGNED NOT NULL,
-    plan              VARCHAR(20) NOT NULL,
-    billing_amount    DECIMAL(10,2) NOT NULL,
-    payu_si_token     VARCHAR(128) DEFAULT NULL,
-    status            ENUM('active','cancelled','failed') NOT NULL DEFAULT 'active',
-    next_billing_date DATE NOT NULL,
-    last_charge_txnid VARCHAR(64) DEFAULT NULL,
-    failed_attempts   INT NOT NULL DEFAULT 0,
-    created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    UNIQUE KEY uniq_active_sub_per_user (user_id)
-) ENGINE=InnoDB;
--- ---------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS payments (
-    id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id      BIGINT UNSIGNED NOT NULL,
-    txnid        VARCHAR(64) NOT NULL UNIQUE,
-    amount       DECIMAL(10,2) NOT NULL,
-    plan         ENUM('pro','max','enterprise') NOT NULL,
-    is_autopay   TINYINT(1) NOT NULL DEFAULT 0,
-    status       ENUM('initiated','success','failure') NOT NULL DEFAULT 'initiated',
-    payu_mihpayid VARCHAR(64) DEFAULT NULL,
-    created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_payments_user (user_id)
-) ENGINE=InnoDB;
+-- After registering, make yourself admin:
+-- update profiles set role='admin' where email='you@example.com';
